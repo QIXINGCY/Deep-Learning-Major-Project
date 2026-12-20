@@ -1,0 +1,10 @@
+a,b,seed,wins,losses,tie,pp
+process,sparse,11,1,0,383,0.26041666666666663
+process,sparse,22,1,2,381,-0.26041666666666663
+process,sparse,33,3,0,381,0.78125
+guard,process,11,0,1,383,-0.26041666666666663
+guard,process,22,2,2,380,0
+guard,process,33,0,3,381,-0.78125
+guard,sparse,11,0,0,384,0
+guard,sparse,22,1,2,381,-0.26041666666666663
+guard,sparse,33,0,0,384,0

@@ -1,0 +1,6 @@
+split,n,total,expert_revisits,expert_repeats,minimum_length,demo_length
+sft,1,1536,0,0,6,6
+sft,2,1536,373,1302,9.98828125,12
+test,1,384,0,0,6,6
+test,2,384,85,318,10.020833333333334,12
+long,3,384,156,384,13.119791666666666,18
