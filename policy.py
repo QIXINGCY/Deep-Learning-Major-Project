@@ -19,11 +19,11 @@ class Adapter(nn.Module):
         return self.base(x)+F.linear(a,self.up.to(x.dtype))*2
 
 class Policy:
-    def __init__(self,seed):
+    def __init__(self,seed,model_dir='model'):
         torch.set_num_threads(2)
         torch.manual_seed(seed)
-        self.tok=AutoTokenizer.from_pretrained('model',local_files_only=True)
-        m=Qwen2ForCausalLM.from_pretrained('model',torch_dtype=torch.bfloat16,
+        self.tok=AutoTokenizer.from_pretrained(model_dir,local_files_only=True)
+        m=Qwen2ForCausalLM.from_pretrained(model_dir,torch_dtype=torch.bfloat16,
                  local_files_only=True,attn_implementation='sdpa').to('cuda').eval()
         m.requires_grad_(False)
         self.net=m.model
@@ -45,7 +45,8 @@ class Policy:
         for k,p in self.params.items():p.copy_(w[k])
     @lru_cache(maxsize=10000)
     def encode(self,text):
-        return self.tok.apply_chat_template([dict(role='user',content=text)],add_generation_prompt=True)
+        encoded = self.tok.apply_chat_template([dict(role='user',content=text)],add_generation_prompt=True)
+        return encoded if isinstance(encoded,list) else encoded['input_ids']
     def inputs(self,rows):
         return torch.tensor([self.encode(prompt(r)) for r in rows],device='cuda')
     def logits(self,x,y):

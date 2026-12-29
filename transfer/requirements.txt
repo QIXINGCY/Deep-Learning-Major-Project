@@ -1,0 +1,2 @@
+-r ../extension/requirements.txt
+pypdf==6.21.4

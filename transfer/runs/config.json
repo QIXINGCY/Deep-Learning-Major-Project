@@ -1,0 +1,50 @@
+{
+  "torch": "2.9.1+cu128",
+  "transformers": "5.20.2",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce RTX 5070",
+  "model": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "starts": {
+    "11": "dc643f6e6939a4694267d8e35867aa1123e02de692324a1a10d5c1de0adc54b4",
+    "22": "cc905629cce30f5c4684eea1ed8ed4be7c8331528821ee9214e1318eee0a3fb9",
+    "33": "ff6a10b15eeddb7d30f1d07fd129a631b8f3b5120919a0417a2ef393b8621795",
+    "44": "fc60eb126c6813dcdaefb58ad5732e44c645803e5ec5351579ffcf2ccafd983a",
+    "55": "623ef7f12c6772c8b91e5c8c56a2ca9d84610db95adb3c9ddbd83ce7947b78ae"
+  },
+  "split_seed": 781921,
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "arms": [
+    "start",
+    "binary",
+    "progress",
+    "shuffle_rl",
+    "ce",
+    "shuffle_ce"
+  ],
+  "views": [
+    "three",
+    "four",
+    "reverse",
+    "random"
+  ],
+  "steps": 12,
+  "batch": 8,
+  "group": 8,
+  "cap": 28,
+  "eval_count": 192,
+  "eval_batch": 96,
+  "rl_lr": 2e-05,
+  "supervised_lr": 0.0001,
+  "beta": 0.04,
+  "temp": 1.35,
+  "updates": 2,
+  "clip": 0.2,
+  "protocol": "f6fd783f673295515126d5cbc08e65269b45d0e21d31dd5540ec599e1ced6075",
+  "training": "576a000169ba3bf8c9886716c7a159d45206b4473143f86f99ff4773d0694b6e"
+}

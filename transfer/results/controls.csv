@@ -1,0 +1,5 @@
+view,table_keys,template_wins,total,hits,misses,wins
+three,48,192,192,0,192,0
+four,48,192,192,0,192,0
+reverse,48,192,192,0,192,0
+random,48,192,192,0,192,0

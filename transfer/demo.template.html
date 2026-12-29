@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>目标顺序与自主规划 · 四物体搬运实验</title>
+<style>
+:root{--paper:#f4f6f8;--navy:#102d42;--faded:#52697c;--edge:#d8e1e7;--ok:#006955;--bad:#a33417;--bright:#006b65;--one:#316ca4;--two:#a75a24;--three:#7661aa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--navy);font:15px/1.55 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1224px,100%);margin:auto;padding:26px 30px 34px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3.1vw,35px);letter-spacing:-.035em;line-height:1.35;margin:5px 0 6px;text-wrap:balance}
+h2{font-size:17px}
+h3{font-size:17px}
+small,.meta,footer{color:var(--faded);font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.eyebrow{font-size:12px;font-weight:700;color:var(--bright);letter-spacing:.07em}
+header{margin-bottom:19px;position:relative}
+header p{color:var(--faded);font-size:14px;max-width:86%}
+.emblem{position:absolute;right:4px;top:26px;width:116px;height:64px}
+button,select,input{font:inherit;color:inherit;background:white;min-width:0}
+button,select,input[type=number]{border:1px solid #bccbd5;padding:6px 11px;border-radius:6px}
+button,select,input[type=range]{cursor:pointer}
+button:disabled{color:#778993;opacity:.6;cursor:default}
+button:hover:enabled,select:hover{border-color:#698798;background:#f1f6f8}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2878ab;outline-offset:2px}
+.chart{border-radius:12px;background:white;border:1px solid var(--edge);overflow:hidden}
+.chart-top{padding:13px 18px 10px;align-items:baseline}
+.chart-top b{font-weight:500}
+.series{display:grid;grid-template-columns:1.42fr repeat(4,1.08fr) 1.2fr;align-items:center;gap:20px;padding:7px 18px}
+.axes{padding-block:6px;background:#f4f7f9;font-size:13px;font-weight:600;color:var(--faded)}
+.axis,.status{display:flex;align-items:center;justify-content:space-around;gap:3px}
+.axis{font-size:12px}
+.chart button.series{width:100%;text-align:left;border:0;border-radius:0;box-shadow:inset 0 1px #edf1f4;position:relative;font-size:14px}
+.chart button.series:focus-visible{outline-offset:-3px}
+.chart button.series[aria-pressed=true]{background:#e7f3f1;box-shadow:inset 4px 0 var(--bright);color:#064e4d}
+.chart button.series:hover{background:#edf4f7}
+.name{font-weight:600}
+.meter{display:flex;align-items:center;gap:4px;font:600 14px/1.5 system-ui,sans-serif;justify-content:space-between}
+.meter i{display:block;border-radius:2px;background:var(--tint);height:7px}
+.meter b{font-weight:550;min-width:67px;text-align:right}
+.track{flex:1;background:#e4eaee;border-radius:2px}
+.status,.axis{border-left:1px solid var(--edge);padding-left:10px}
+.hit,.miss{font-weight:700;line-height:1.35;border-radius:4px;font-size:12px;padding:3px 8px}
+.hit{color:var(--ok);background:#dcf2e9}
+.miss{color:var(--bad);background:#ffebe4}
+.status span{min-width:25px;text-align:center;font:700 15px/1.15 system-ui;padding:2px 5px}
+.controls{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:19px 0 12px}
+.controls label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#idx{width:70px}
+#flip{background:var(--navy);color:white;border-color:var(--navy)}
+#flip:hover:enabled{background:#28566d}
+#flipInfo{margin-left:auto}
+.targets{display:grid;grid-template-columns:auto repeat(4,1fr);align-items:center;gap:10px;background:#e6edf1;padding:11px 15px;border-radius:8px}
+.targets h2{font-size:14px;padding-right:12px}
+.route{display:flex;align-items:center;gap:6px;justify-content:center;border-left:1px solid #bfced6;white-space:nowrap;font-size:14px}
+.route strong{margin-right:7px}
+.route em{font:600 15px system-ui}
+.route svg{height:22px;width:22px}
+.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+article{background:white;border:1px solid var(--edge);border-top:3px solid var(--shade);border-radius:9px;padding:12px 15px 15px;min-width:0}
+article h3{color:var(--shade)}
+.sequence{display:flex;align-items:baseline;gap:12px;margin-top:6px;font-size:14px}
+.sequence small{flex-shrink:0}
+.order{font-weight:600}
+.path{color:var(--faded);font-size:12px;margin-inline:4px}
+.verdict{margin:10px 0 9px;font-size:14px;padding:8px 10px;font-weight:600;text-align:left;border:0;width:100%}
+.verdict:hover:enabled{text-decoration:underline;background:#edf2f6}
+.playbar{display:flex;align-items:center;gap:8px;font-size:13px;margin:15px 0 10px;flex-wrap:wrap}
+.playbar button{padding:5px 10px}
+.playbar input{accent-color:var(--bright);flex:1;min-width:70px}
+#stepText{font-weight:700;min-width:67px;text-align:center}
+.now{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;align-items:baseline;font-size:14px;min-height:26px}
+.boxes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0 10px}
+.bin{border-top:4px solid #8da2b2;border-radius:2px;background:#ecf1f5;text-align:center;padding:5px 1px 7px;min-height:66px}
+.bin.open{background:#e3f2ed;border-top:4px dashed #168974}
+.bin b{font-size:13px;display:block}
+.bin span{font-size:12px;color:#465f73}
+.bin em{display:inline-block;font:normal 12px/1.6 "Microsoft YaHei",sans-serif;margin:3px 1px 0;padding-inline:3px;border-radius:3px;background:white}
+.tokens{display:flex;gap:4px;flex-wrap:wrap}
+.tokens button{font-size:12px;padding:3px 6px;border-color:#d2dfe7;border-radius:4px}
+.tokens .err{color:var(--bad);border-color:#d75b33;background:#fff3ed}
+.tokens .unused{text-decoration:line-through;color:#7f909b;background:#f5f7f8}
+.tokens button.current,.tokens button.current:hover{background:var(--navy);color:white}
+.tokens .current.err,.tokens .current.err:hover{background:var(--bad)}
+footer{margin-top:15px;border-top:1px solid var(--edge);padding:13px 0;line-height:1.8}
+.guide{margin:8px 1px 0;line-height:1.6}
+@media(min-width:876px) and (max-height:855px){
+main{padding-top:15px}header{margin-bottom:12px}
+h1{font-size:27px;margin:3px 0}
+.chart-top{padding-block:7px}.series{padding-block:4px}
+.controls{margin:11px 0 9px}.playbar{margin-top:9px}
+.targets{padding-block:7px}.sequence{margin-top:4px}
+.emblem{top:13px}
+}
+@media(max-width:1050px){
+.series{gap:12px;grid-template-columns:145px repeat(4,1fr) 110px;padding-inline:12px}
+article{padding:12px 10px}
+.sequence{font-size:13px;gap:6px}.path{margin-inline:2px}
+.panels{gap:9px}
+}
+@media(max-width:875px){
+main{padding:20px 14px}
+.series{gap:6px;grid-template-columns:144px repeat(4,1fr) 105px}
+.meter{justify-content:center;font-size:13px}.meter b{min-width:auto}
+.track,.emblem{display:none}
+.axes{text-align:center}.axes>span:first-child{text-align:left}
+header p{max-width:100%}
+.panels{grid-template-columns:1fr}
+.route{gap:3px}.route strong{margin-right:2px}
+.targets{padding:9px;gap:4px}.targets h2{font-size:13px}
+#flipInfo{margin-left:0}
+.sequence{font-size:14px;gap:9px}.path{margin-inline:4px}
+article{padding:12px 14px}
+}
+@media(max-width:625px){
+main{padding:16px 10px}
+.eyebrow{letter-spacing:0;font-size:11px}
+.chart-top{padding:11px 8px 9px;gap:3px}
+.chart-top h2{font-size:15px}.chart-top small{font-size:12px}
+.chart .series{grid-template-columns:1.3fr repeat(4,1fr);gap:2px;padding:6px 7px;line-height:1.3}
+.name{font-size:12px;word-break:keep-all}.axes,.meter{font-size:12px}
+.status,.axis{display:none}
+.targets{grid-template-columns:repeat(2,1fr);padding:7px}
+.targets h2{grid-column:1/-1;padding:0 6px 4px 6px}
+.route{justify-content:flex-start;border:0;padding-left:6px}
+.playbar{gap:5px}
+.playbar button{padding:4px 7px}
+.playbar input{flex-basis:100%;order:-1}
+#stepText{margin-left:auto}
+.controls{font-size:13px;gap:8px}
+.controls button,.controls select{padding:5px 8px}
+.controls #idx{width:55px;padding:5px}
+.controls label{gap:4px}
+#flipInfo{flex-basis:100%}
+#currentLabel{display:none}
+}
+@media(min-width:360px) and (max-width:625px){
+.chart .series{grid-template-columns:1.3fr repeat(4,1fr) .95fr}
+.status,.axis{display:flex;padding-left:2px;gap:1px}
+.status span{font-size:12px;padding:2px 0;min-width:12px}
+.axis{font-size:11px}
+#currentLabel{display:block;flex-basis:100%;font-size:11px}
+}
+</style>
+</head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="obj0" viewBox="0 0 24 24"><path fill="#c7523c" d="M12 7C0 1 2 22 9 22L12 21L15 22C22 22 24 1 12 7Z"/><path fill="#357458" d="M12 6Q12 0 19 1Q18 6 12 6"/></symbol>
+<symbol id="obj1" viewBox="0 0 24 24"><path stroke="#34749b" stroke-width="2.5" fill="none" d="M17 7H20A4 4 0 0 1 17 15"/><path fill="#34749b" d="M2 4H18L17 18Q17 21 14 21H6Q3 21 3 18Z"/><path stroke="#f1f6f7" stroke-width="2" d="M6 8L6.4 15"/></symbol>
+<symbol id="obj2" viewBox="0 0 24 24"><path fill="#93612f" d="M4 2H20V22H4Z"/><path fill="#ffedd5" d="M7 16H20V20H7Z"/><path fill="#c38a46" d="M7 2H20V15H7Z"/><path stroke="white" stroke-width="2" d="M10 7H17"/></symbol>
+<symbol id="obj3" viewBox="0 0 24 24"><circle fill="#6b60a4" cx="12" cy="12" r="10"/><path stroke="white" stroke-width="1.4" fill="none" d="M3 8Q12 11 16 21M8 3Q12 13 21 16M6 20Q10 12 19 6"/></symbol>
+</svg>
+<main>
+<header>
+<div class="eyebrow">神经网络与深度学习　 /　B2　 ·　 四物体搬运实验</div>
+<h1>只换目标顺序，模型还能完成任务吗？</h1>
+<p>初始位置和目的地不变，只调整提示中四个目标的排列。模型一次生成整条动作计划，执行器按最终状态判分。</p>
+<svg class="emblem" viewBox="0 0 120 66" aria-hidden="true">
+<g fill="none" stroke-width="3" stroke-linecap="round"><path stroke="#c7523c" d="M8 6C57 6 63 60 112 60"/><path stroke="#34749b" d="M8 24C57 24 63 42 112 42"/><path stroke="#c38a46" d="M8 42C57 42 63 24 112 24"/><path stroke="#6b60a4" d="M8 60C57 60 63 6 112 6"/></g>
+<g fill="#c7523c"><circle cx="8" cy="6" r="5"/><circle cx="112" cy="60" r="5"/></g><g fill="#34749b"><circle cx="8" cy="24" r="5"/><circle cx="112" cy="42" r="5"/></g><g fill="#c38a46"><circle cx="8" cy="42" r="5"/><circle cx="112" cy="24" r="5"/></g><g fill="#6b60a4"><circle cx="8" cy="60" r="5"/><circle cx="112" cy="6" r="5"/></g>
+</svg>
+</header>
+<div class="chart">
+<div class="row chart-top"><h2>完整成功率 <small id="sample"></small></h2><small id="currentLabel"></small></div>
+<div class="series axes"><span>训练条件</span><span>原序</span><span>逆序</span><span>乱序</span><span>三序全过</span><div class="axis"><span>原</span><span>逆</span><span>乱</span></div></div>
+<div id="chartBody"></div>
+</div>
+<p class="meta guide">点击任一行切换模型。“三序全过”要求同一个模型在同一道题的三种排列下都成功。</p>
+<div class="controls">
+<label>模型<select id="arm"></select></label>
+<label>种子<select id="seed"></select></label>
+<label>题号<input id="idx" type="number" min="1" step="1"></label>
+<button id="prev">上一题</button><button id="next">下一题</button>
+<button id="flip">下一道翻转题</button><button id="example">回到论文案例</button>
+<small id="flipInfo" aria-live="polite"></small>
+</div>
+<div class="targets" id="targets"></div>
+<div class="playbar">
+<button id="first">起点</button><button id="back">上一步</button>
+<input type="range" min="0" id="slider" aria-label="生成位置">
+<button id="forward">下一步</button><button id="fault">首次失败</button><button id="last">终点</button>
+<span id="stepText"></span>
+</div>
+<section id="panels" class="panels" aria-label="三种排列的动作回放"></section>
+<footer>
+<p>原序按苹果、杯子、书、球排列，逆序完全相反，乱序从其余 22 种排列中为每题固定抽取一种。每种排列依次展示提示顺序和实际拿起物品的顺序，允许模型采用任意可行解。</p>
+<p>翻转题指同一个模型和种子下三种排列既有成功也有失败。默认显示论文案例，选择“乱序监督”可查看相同题目的另一组预测。判定和统计始终针对完整计划。点选判定说明或动作同步定位，红色表示失败，划线为生成后未执行的词元。</p>
+<p id="protocol"></p>
+</footer>
+</main>
+<script>
+const DB=__DATA__;
+const $=id=>document.getElementById(id);
+const arms=Object.keys(DB.runs),seeds=Object.keys(DB.runs[arms[0]]),n=DB.rows.length;
+const armNames={
+ start:'监督起点',binary:'GRPO 仅成功',progress:'GRPO 子目标',
+ shuffle_rl:'GRPO 乱序子目标',ce:'继续监督',shuffle_ce:'乱序监督'
+};
+const colors=['var(--one)','var(--two)','var(--three)','var(--bright)'];
+const views=['原序','逆序','乱序'], names=['苹果','杯子','书','球'], boxes='ABCD';
+const errors={
+ holding:'结束时手中仍有物品', wrong_goal:'结束时仍有物品未归位', lid_open:'结束时仍有箱盖未关',
+ already_open:'重复打开箱盖', already_closed:'重复关闭箱盖', hands_full:'手中已有物品',
+ pick_closed:'物品所在箱未打开', empty:'手中没有物品', put_closed:'目标箱未打开', timeout:'达到上限，未输出结束符'
+};
+const win=record=>record[1]==='ok';
+const isFlip=triple=>triple.some(win)&&!triple.every(win);
+const seq=ids=>ids.length?ids.map(i=>names[i]).join('<span class="path">›</span>'):'未拿起物品';
+const decode=a=>a<4?'开'+boxes[a]:a<8?'关'+boxes[a-4]:a<12?'拿'+names[a-8]:a<16?'放入'+boxes[a-12]:'结束';
+
+function summary(arm){
+ const records=Object.values(DB.runs[arm]).flat();
+ const nums=[0,1,2].map(j=>records.filter(t=>win(t[j])).length);
+ nums.push(records.filter(t=>t.every(win)).length);
+ return nums.map((count,i)=>{
+  const ratio=count*100/records.length;
+  return '<span class="meter" title="'+count+' / '+records.length+'"><span class="track"><i style="width:'+ratio+'%;--tint:'+colors[i]+'"></i></span><b>'+ratio.toFixed(2)+'%</b></span>';
+ }).join('');
+}
+
+function replay(task,record){
+ const [initial,targets]=task;
+ const [text,err,stop]=record;
+ const tokens=Array.from(text,x=>parseInt(x,17));
+ const pos=initial.slice(),open=new Set(),picked=[],frames=[];
+ let held=-1;
+ const snapshot=()=>frames.push({pos:pos.slice(),open:new Set(open),held,count:targets.filter((t,i)=>pos[i]===t).length});
+ snapshot();
+ const invalid=err!=='ok'&&err!=='timeout'&&tokens[stop-1]!==16;
+ for(let i=0;i<stop;i++){
+  const a=tokens[i];
+  if(!(invalid&&i===stop-1)){
+   if(a<4)open.add(a);
+   else if(a<8)open.delete(a-4);
+   else if(a<12){held=a-8;pos[held]=-1;picked.push(held)}
+   else if(a<16){pos[held]=a-12;held=-1}
+  }
+  snapshot();
+ }
+ let reason=errors[err];
+ if(err==='wrong_goal')reason=names.filter((_,i)=>pos[i]!==targets[i]).join('、')+'未归位';
+ if(err==='pick_closed')reason='所在的 '+boxes[pos[tokens[stop-1]-8]]+' 箱未开';
+ if(err==='hands_full')reason='手中仍有'+names[held];
+ if(err==='holding')reason='仍拿着'+names[held];
+ if(err==='lid_open')reason=Array.from(open,b=>boxes[b]).join('、')+' 箱未关';
+ return {tokens,frames,picked,stop,err,reason,ok:win(record)};
+}
+
+function makePanel(j,order,plan){
+ const {tokens,stop,ok,reason,picked}=plan;
+ const tag=ok?'hit':'miss';
+ const last=plan.frames[stop];
+ const outcome=ok?'第 '+stop+' 步结束，四件物品全部归位':'第 '+stop+' 步 · '+decode(tokens[stop-1])+'，'+reason;
+ const buttons=tokens.map((a,k)=>{
+  const state=k+1>stop?'unused':!ok&&k+1===stop?'err':'';
+  return '<button data-step="'+(k+1)+'" class="'+state+'" title="第 '+(k+1)+' 步">'+decode(a)+'</button>';
+ }).join('');
+ return '<article style="--shade:'+colors[j]+'">'+
+  '<div class="row"><h3>'+views[j]+'</h3><span class="'+tag+'">'+(ok?'成功':'失败')+' · '+last.count+'/4 归位</span></div>'+
+  '<div class="sequence"><small>目标顺序</small><span class="order">'+seq(order)+'</span></div>'+
+  '<div class="sequence"><small>实际拿起</small><span>'+seq(picked)+'</span></div>'+
+  '<button class="verdict '+tag+'" data-step="'+stop+'" title="定位该步骤">'+outcome+'</button>'+
+  '<div id="state'+j+'"></div><div class="tokens" id="tokens'+j+'">'+buttons+'</div></article>';
+}
+
+let active,plans,limit,firstFailure,current;
+function seek(value){
+ const t=Math.min(limit,Math.max(0,Number(value)));
+ $('slider').value=t;
+ $('stepText').textContent=t+' / '+limit;
+ $('back').disabled=$('first').disabled=t===0;
+ $('forward').disabled=$('last').disabled=t===limit;
+ plans.forEach(({tokens,frames,stop,ok},j)=>{
+  const k=Math.min(t,stop),state=frames[k];
+  const label=k?'第 '+k+' 步 · '+decode(tokens[k-1]):'初始状态';
+  const stopped=k===stop&&!ok?'（中止）':'';
+  const bins=Array.from(boxes,(box,b)=>{
+   const isOpen=state.open.has(b);
+   const items=names.map((name,i)=>state.pos[i]===b?'<em>'+name+'</em>':'').join('');
+   return '<div class="bin '+(isOpen?'open':'')+'"><b>'+box+' <span>'+(isOpen?'开':'关')+'</span></b>'+items+'</div>';
+  }).join('');
+  $('state'+j).innerHTML='<div class="now"><b>'+label+stopped+'</b><small>手中 '+(names[state.held]||'空')+'　归位 '+state.count+'/4</small></div><div class="boxes">'+bins+'</div>';
+  for(const button of $('tokens'+j).children)button.classList.toggle('current',+button.dataset.step===Math.min(t,tokens.length));
+ });
+}
+
+function choose(number){
+ const arm=$('arm').value,seed=$('seed').value;
+ current=Math.max(0,Math.min(n-1,(Math.floor(+number)||1)-1));
+ $('idx').value=current+1;
+ $('currentLabel').textContent='本题结果　种子 '+seed+' · 第 '+(current+1)+' 题';
+ active=DB.runs[arm][seed];
+ const flipped=active.filter(isFlip).length;
+ $('flip').disabled=!flipped;
+ $('flipInfo').textContent='本种子翻转 '+flipped+' / '+n+' 题';
+ for(const mode of arms){
+  const record=DB.runs[mode][seed][current];
+  $('line_'+mode).setAttribute('aria-pressed',mode===arm?'true':'false');
+  $('outcome_'+mode).innerHTML=record.map((r,j)=>'<span aria-label="'+views[j]+(win(r)?'成功':'失败')+'" class="'+(win(r)?'hit':'miss')+'">'+(win(r)?'✓':'×')+'</span>').join('');
+ }
+ const row=DB.rows[current], [start,goal,permutation]=row;
+ $('targets').innerHTML='<h2>初始箱 → 目标箱</h2>'+names.map((name,i)=>
+  '<div class="route"><svg aria-hidden="true"><use href="#obj'+i+'"/></svg><strong>'+name+'</strong><em>'+boxes[start[i]]+'</em> → <em>'+boxes[goal[i]]+'</em></div>').join('');
+ const orders=[[0,1,2,3],[3,2,1,0],permutation];
+ plans=active[current].map(record=>replay(row,record));
+ limit=Math.max(...plans.map(p=>p.tokens.length));
+ firstFailure=Math.min(...plans.filter(p=>!p.ok).map(p=>p.stop));
+ $('fault').disabled=!Number.isFinite(firstFailure);
+ $('slider').max=limit;
+ $('panels').innerHTML=plans.map((p,j)=>makePanel(j,orders[j],p)).join('');
+ seek(Math.min(firstFailure,limit));
+}
+
+$('sample').textContent='全部 '+n+' 道题 × '+seeds.length+' 个训练种子';
+$('protocol').textContent='每条计划最多生成 '+DB.cap+' 个词元，包含结束符。只有四件物品都到位、手中无物、箱盖关闭并正确结束才算成功。每个训练种子都评测相同的 '+n+' 道题。数据来自本地模型的贪心生成记录。';
+$('idx').max=n;
+$('arm').innerHTML=arms.map(m=>'<option value="'+m+'">'+armNames[m]+'</option>').join('');
+$('seed').innerHTML=seeds.map(s=>'<option>'+s+'</option>').join('');
+$('chartBody').innerHTML=arms.map(m=>'<button id="line_'+m+'" class="series" data-arm="'+m+'"><span class="name">'+armNames[m]+'</span>'+summary(m)+'<span class="status" id="outcome_'+m+'"></span></button>').join('');
+$('chartBody').addEventListener('click',e=>{
+ const row=e.target.closest('[data-arm]');
+ if(row){$('arm').value=row.dataset.arm;choose(current+1)}
+});
+$('panels').addEventListener('click',e=>{if(e.target.dataset.step)seek(+e.target.dataset.step)});
+$('arm').onchange=$('seed').onchange=$('idx').onchange=()=>choose($('idx').value);
+$('idx').onkeydown=e=>{if(e.key==='Enter')choose($('idx').value)};
+$('prev').onclick=()=>choose((current-1+n)%n+1);
+$('next').onclick=()=>choose((current+1)%n+1);
+$('flip').onclick=()=>{
+ for(let i=1;i<=n;i++){
+  const j=(current+i)%n;
+  if(isFlip(active[j])){choose(j+1);break}
+ }
+};
+$('slider').oninput=e=>seek(e.target.value);
+$('first').onclick=()=>seek(0);
+$('back').onclick=()=>seek(+$('slider').value-1);
+$('forward').onclick=()=>seek(+$('slider').value+1);
+$('last').onclick=()=>seek(limit);
+$('fault').onclick=()=>seek(firstFailure);
+function example(){
+ $('arm').value=arms.includes('binary')?'binary':arms[0];
+ $('seed').value=seeds.includes('11')?'11':seeds[0];
+ choose(3);
+}
+$('example').onclick=example;
+example();
+</script></body></html>

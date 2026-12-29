@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四物体规划 · 单次与分解执行记录</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f6;color:#132f41;font:15px/1.65 "Microsoft YaHei",system-ui;margin:0}main{max-width:1170px;margin:auto;padding:34px 24px}
+header,nav,.row,.end{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3.6vw,36px);letter-spacing:-.04em}h2{font-size:20px}
+small,label,footer{color:#536d78}small{font-weight:600;font-size:13px}
+a{color:#0b6f69}nav{border-block:1px solid #cedadd;margin:22px 0;padding:14px 0;justify-content:flex-start}
+select,input,button{border:1px solid #c1cfd1;background:white;color:#132f41;font:inherit;border-radius:6px;padding:6px 10px}button,select{cursor:pointer}button:hover{background:#d8eae8}button:disabled{opacity:.4;cursor:default}input[type=number]{width:78px}
+.goals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 20px}.goals div{border-bottom:3px solid #97b7c3;padding:8px 12px;background:white;display:flex;gap:12px;justify-content:space-between}
+article{background:white;border:1px solid #d4dfe1;padding:20px;border-radius:12px;min-width:0}section{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tag{background:#e6f3f1;color:#006758;border-radius:4px;font-weight:600;font-size:14px;padding:2px 9px}.bad{color:#a84424;background:#fff0e9}
+.bins{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:15px 0}.box{text-align:center;background:#edf1f3;padding:8px 0 12px;border-top:5px solid #7b909f;min-height:116px}
+.open{border-color:#008475;background:#e0f3ed;border-top-style:dashed}.box b{display:block}.box em{font-style:normal;display:inline-block;margin:4px 2px 0;background:white;padding:0 5px;border-radius:3px}
+.action{font-weight:700;font-size:16px;margin-top:12px}.failure{color:#aa4017}.state{height:110px}
+.steps{display:flex;flex-wrap:wrap;gap:5px 5px;align-content:flex-start;min-height:129px}.steps button{padding:4px 7px;font-size:13px}.steps .on{color:white;background:#133954}.steps .oops{border-color:#c65b29;box-shadow:0 0 0 1px #c65b29}
+.steps .ignored{opacity:.45;text-decoration:line-through}.end{margin:18px 0}input[type=range]{flex:1;padding:0;accent-color:#017c6a}
+footer{border-top:1px solid #cad6db;padding-top:14px;font-size:13px}#overall{font-weight:bold;font-size:16px;margin-left:auto}
+@media(max-width:850px){section{grid-template-columns:1fr}.goals{grid-template-columns:1fr 1fr}main{padding:20px 12px}article{padding:14px}.end{gap:6px}.steps{min-height:0}}
+</style>
+<main>
+<header><div><small>深度学习 · B2　 /　四物体测试集</small><h1>一步步看模型如何搬运四件物品</h1></div><small>离线回放 · 每组 192 个任务</small></header>
+<nav>
+<label>模型 <select id="model"><option value="process">过程奖励</option><option value="both">子目标 + 截断</option><option value="course">递进训练</option><option value="supervised">同题监督</option><option value="sft24">SFT 第 24 步</option><option value="sft48">SFT 第 48 步</option></select></label>
+<label>种子 <select id="seed"></select></label>
+<label>任务编号 <input id="idx" type="number" value="1" min="1" max="192"></label>
+<button id="prev">上一题</button><button id="next">下一题</button><button id="different">下一条结果不同的任务</button>
+</nav>
+<div class="row"><b>目标物品与搬运方向</b><small id="match"></small></div><div class="goals" id="goals"></div>
+<div class="end"><button id="reset">起点</button><button id="back">上一步</button><input id="step" aria-label="步数" type="range" min="0" max="28" value="0"><button id="forward">下一步</button><button id="last">终点</button><b id="how"></b></div>
+<section><article id="left"></article><article id="right"></article></section>
+<footer>两栏使用同一检查点。左栏一次生成计划，右栏按目标顺序逐件求解，每段验证通过后才更新环境。每栏最多生成 28 个词元，右栏多次读取更新后的提示。滑块按生成位置对齐，两栏的实际搬运动作可能不同步。<br>
+红框标记首次失败，删除线标记已生成但未执行的尾部。点选动作可定位步骤。成功要求所有目标达成、手中无物且箱盖全部关闭。页内编号从 1 开始。</footer>
+</main>
+<script>
+const DB=__RECORDS__;
+const $=id=>document.getElementById(id), boxes='ABCD', names=['苹果','杯子','书','球'];
+const errors={holding:'结束时仍持有物品',wrong_goal:'结束时物品位置不符',lid_open:'结束时箱盖仍开着',already_open:'箱盖已经打开',already_closed:'重复关闭箱盖',hands_full:'机械手没有空位',pick_closed:'物品所在的箱子未打开',empty:'机械手为空',put_closed:'放入位置的箱盖未打开',timeout:'达到词元上限仍未结束'};
+function decode(a){return a<4?'开'+boxes[a]:a<8?'关'+boxes[a-4]:a<12?'拿'+names[a-8]:a<16?'放入'+boxes[a-12]:'结束'}
+function tokens(parts){
+ let out=[];
+ parts.forEach(([seq,used,err],j)=>seq.forEach((a,i)=>out.push({a,segment:j+1,unused:i>=used,fail:i===used-1&&err!='ok'?errors[err]:'',invalid:i===used-1&&!['timeout','ok'].includes(err)})));
+ return out;
+}
+function status(row,list,t){
+ let pos=row.s.slice(),open=new Set(),held=-1,stop='';
+ for(let o of list.slice(0,t)){
+  if(o.unused)continue;
+  if(o.fail)stop=o.fail;
+  if(o.invalid)break;
+  let a=o.a;
+  if(a<4)open.add(a);else if(a<8)open.delete(a-4);
+  else if(a<12){held=a-8;pos[held]=-1}
+  else if(a<16){pos[held]=a-12;held=-1}
+ }
+ return {pos,open,held,stop,count:row.g.filter(([i,j])=>pos[i]===j).length}
+}
+function win(p){return p[p.length-1][2]==='ok'}
+let active,row,both,limit;
+function draw(card,k,t){
+ let parts=both[k],arr=tokens(parts),done=win(parts),p=Math.min(t,arr.length),s=status(row,arr,p),o=arr[p-1];
+ let total=active.filter(x=>win(x[k])).length;
+ let cmd=o?('第 '+p+' 步　'+decode(o.a)+(o.unused?'（未执行）':'')):'初始状态';
+ let sub=k?'每段 7 个词元，已调用 '+parts.length+' 次':'一次生成，上限 28 个词元';
+ $(card).innerHTML='<div class="row"><h2>'+(k?'逐件分解':'一次规划')+'</h2><span class="tag '+(done?'':'bad')+'">最终'+(done?'成功':'失败')+'</span></div><div class="row"><small>'+sub+'</small><b>'+total+' / '+active.length+' 成功</b></div>'+
+ '<div class="bins">'+[0,1,2,3].map(i=>'<div class="box '+(s.open.has(i)?'open':'')+'"><b>'+boxes[i]+' · '+(s.open.has(i)?'开':'关')+'</b>'+names.map((name,j)=>s.pos[j]===i?'<em>'+name+'</em>':'').join('')+'</div>').join('')+'</div>'+
+ '<div class="state"><div class="row"><span>手中　'+(names[s.held]||'空')+'</span><b>归位 '+s.count+' / 4</b></div><p class="action">'+cmd+'</p><p class="failure">'+s.stop+'</p></div>'+
+ '<div class="steps">'+arr.map((a,i)=>'<button class="'+(a.fail?'oops ':'')+(a.unused?'ignored ':'')+(p===i+1?'on':'')+'" data-step="'+(i+1)+'">'+decode(a.a)+'</button>').join('')+'</div>';
+}
+function seek(n){let t=Math.max(0,Math.min(n,limit));$('step').value=t;$('how').textContent=t+' / '+limit;draw('left',0,t);draw('right',1,t);$('back').disabled=!t;$('forward').disabled=t===limit}
+function choose(n){
+ let j=(Math.max(1,Math.min(DB.rows.length,Math.floor(n)||1)))-1;$('idx').value=j+1;
+ active=DB.methods[$('model').value][$('seed').value];row=DB.rows[j];both=active[j];limit=Math.max(...both.map(p=>tokens(p).length));$('step').max=limit;
+ $('goals').innerHTML=row.g.map(([i,t])=>'<div><b>'+names[i]+'</b><span>'+boxes[row.s[i]]+' → '+boxes[t]+'</span></div>').join('');
+ $('different').disabled=!active.some(([a,b])=>win(a)!==win(b));
+ $('match').textContent='逐件分解成功且一次规划失败 '+active.filter(([a,b])=>win(b)&&!win(a)).length+' 例';
+ seek(0)
+}
+function changeModel(){let v=$('seed').value,keys=Object.keys(DB.methods[$('model').value]);$('seed').innerHTML=keys.map(k=>'<option value="'+k+'">'+(k==='0'?'固定':k)+'</option>').join('');$('seed').value=keys.includes(v)?v:keys[0];$('seed').disabled=keys.length===1;choose(+$('idx').value)}
+$('reset').onclick=()=>seek(0);$('back').onclick=()=>seek(+$('step').value-1);$('last').onclick=()=>seek(limit);$('forward').onclick=()=>seek(+$('step').value+1);$('step').oninput=e=>seek(+e.target.value);
+$('prev').onclick=()=>choose((+$('idx').value-2+192)%192+1);$('next').onclick=()=>choose(+$('idx').value%192+1);
+$('different').onclick=()=>{for(let i=0;i<192;i++){let j=(+$('idx').value+i)%192;if(win(active[j][0])!==win(active[j][1]))return choose(j+1)}};
+$('idx').onchange=$('seed').onchange=()=>choose(+$('idx').value);$('model').onchange=changeModel;
+document.addEventListener('click',e=>{if(e.target.dataset.step)seek(+e.target.dataset.step)});
+changeModel();
+</script></html>

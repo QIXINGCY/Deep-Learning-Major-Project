@@ -1,3 +1,8 @@
 * text=auto eol=lf
 *.pdf binary
 *.csv text eol=crlf
+extension/compare.html -diff
+transfer/order.html -diff
+# Preserve the exact script bytes recorded in the run manifest.
+transfer/train.py -text diff=python whitespace=cr-at-eol
+transfer/protocol.py -text diff=python whitespace=cr-at-eol
